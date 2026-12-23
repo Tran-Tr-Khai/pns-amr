@@ -6,7 +6,10 @@
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
-    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
     <light name="factory_sun" type="directional"><cast_shadows>false</cast_shadows><pose>0 0 8 0 0 0</pose><diffuse>0.8 0.8 0.8 1</diffuse><direction>-0.4 0.2 -1</direction></light>
 
     <model name="floor"><static>true</static><link name="link"><collision name="collision"><geometry><box><size>24 16 0.10</size></box></geometry></collision><visual name="visual"><geometry><box><size>24 16 0.10</size></box></geometry><material><ambient>0.38 0.40 0.42 1</ambient><diffuse>0.38 0.40 0.42 1</diffuse></material></visual></link><pose>0 0 -0.05 0 0 0</pose></model>

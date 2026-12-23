@@ -4,6 +4,21 @@ Nền tảng Robotics Foundation cho AMR truyền động vi sai. Sprint 01 cung
 
 > Kích thước và khối lượng robot trong repo là simulation defaults, chưa phải phép đo phần cứng. Sprint 01 chưa điều khiển động cơ thật và chưa đủ điều kiện vận hành trong nhà máy.
 
+## Bắt đầu trên Ubuntu đã có ROS 2 Jazzy và Gazebo
+
+Mở terminal tại thư mục chứa README này. Chạy từng lệnh và dừng nếu có lỗi.
+
+```bash
+bash scripts/build.sh
+bash scripts/validate_static.sh
+bash scripts/test.sh
+bash scripts/test_simulation.sh
+```
+
+Bạn sẽ thấy 5 package build xong, cây URDF có gốc `base_footprint`, 5 test đạt và cuối cùng là `All headless simulation acceptance checks passed.` Lệnh cuối tự mở và đóng mô phỏng. Đường dẫn log xuất hiện ở đầu lần chạy.
+
+Muốn xem robot, chạy `bash scripts/run_simulation.sh gui`. Dùng Ctrl+C để đóng trước khi chạy test tự động. Xem [bản đồ file và cách chọn test](tests/README.md).
+
 ## Kiến trúc
 
 ```mermaid
@@ -13,7 +28,7 @@ flowchart LR
   CM --> JSB[joint_state_broadcaster]
   CM --> DDC[diff_drive_controller]
   DDC -->|TwistStamped| W[simulated wheel joints]
-  DDC -->|Odometry + odom to base_footprint TF| O[/odom]
+  DDC -->|Odometry + odom to base_footprint TF| O["/diff_drive_controller/odom"]
   GZ -->|LaserScan, IMU, clock| BR[ros_gz_bridge]
   BR --> S[/scan]
   BR --> I[/imu/data]
@@ -97,7 +112,7 @@ The simulation publishes `/scan` (`sensor_msgs/msg/LaserScan`, `laser_link`), `/
 Only issue motion commands while the simulation is running. Send stamped commands to the simulation controller:
 
 ```bash
-ros2 topic pub --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped "{header: {stamp: now, frame_id: base_footprint}, twist: {linear: {x: 0.10}, angular: {z: 0.0}}}"
+ros2 topic pub --use-sim-time --rate 10 /diff_drive_controller/cmd_vel geometry_msgs/msg/TwistStamped "{header: {stamp: now, frame_id: base_footprint}, twist: {linear: {x: 0.10}, angular: {z: 0.0}}}"
 ```
 
 Use negative `linear.x` to reverse, or zero `linear.x` and positive/negative `angular.z` to rotate. Stop the publisher with Ctrl+C; the controller command timeout also stops stale commands. This command is for the simulation profile only.

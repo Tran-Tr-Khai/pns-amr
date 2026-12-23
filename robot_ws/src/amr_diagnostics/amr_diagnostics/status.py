@@ -7,6 +7,7 @@ STALE = 3
 
 
 def age_level(age_seconds, warn_after, stale_after):
+    """Return the diagnostic level associated with a sensor message age."""
     if age_seconds is None or age_seconds < 0:
         return STALE
     if age_seconds > stale_after:
@@ -17,6 +18,7 @@ def age_level(age_seconds, warn_after, stale_after):
 
 
 def upper_threshold_level(value, warning, error):
+    """Return the diagnostic level for a value and its upper limits."""
     if value is None:
         return WARN
     if value >= error:
@@ -27,6 +29,7 @@ def upper_threshold_level(value, warning, error):
 
 
 def aggregate_level(levels):
+    """Return the highest-priority level from a collection of statuses."""
     if not levels:
         return WARN
     if ERROR in levels:

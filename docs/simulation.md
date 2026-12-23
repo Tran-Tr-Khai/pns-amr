@@ -24,6 +24,6 @@ Headless acceptance dùng service mặc định `amr`, không yêu cầu display
 
 Launch tạo Gazebo, `robot_state_publisher`, bridge `/clock`, LiDAR và IMU, spawn robot rồi kích hoạt joint state broadcaster trước differential drive controller. `gui:=false rviz:=false` có thể dùng với launch thường. Robot chỉ có `gz_ros2_control/GazeboSimSystem` trong Xacro.
 
-Thông số mặc định của thân, khối lượng, bánh và sensor offsets nằm trong Xacro và `amr_description/config/simulation_defaults.yaml`; chúng chỉ là hình học mô phỏng. Wheel radius/separation trong `amr_control/config/controllers.yaml` phải khớp với Xacro. Cập nhật cả hai khi hiệu chỉnh.
+Xacro đọc kích thước và vị trí cảm biến từ `amr_description/config/simulation_defaults.yaml`. Tham số truyền trực tiếp cho Xacro được ưu tiên. Khối lượng nằm trong các file Xacro. Khi đổi bán kính hoặc khoảng cách hai bánh, cập nhật cả `amr_control/config/controllers.yaml` để odometry khớp với mô hình.
 
 Chưa xác minh Gazebo rendering/performance trên Raspberry Pi 5. Chạy headless trước; GUI cần display server/forwarding phù hợp. Factory models cố ý ít polygon để phù hợp máy ARM.

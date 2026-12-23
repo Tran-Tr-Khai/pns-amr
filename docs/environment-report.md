@@ -1,23 +1,21 @@
 # Báo cáo môi trường
 
-Ngày kiểm tra: 2026-12-23. Development machine và robot target là hai máy khác nhau.
+Ngày kiểm tra: 2026-12-23. Máy Linux local dùng để phát triển và chạy simulation, Raspberry Pi là target ARM64.
 
-## Development machine — Windows
+## Development machine — Linux local
 
 | Hạng mục | Kết quả đã quan sát |
 |---|---|
-| OS/architecture | Windows kernel `10.0.26300.0`, x64 |
-| CPU | Intel Core i5-13400; 16 logical processors báo bởi .NET |
-| RAM | 31.7 GiB total, khoảng 10.96 GiB available tại lúc kiểm tra (Windows GlobalMemoryStatusEx) |
-| Storage | `C:` 204.48 GiB total / 3.97 GiB free; `D:` 271.43 GiB / 43.16 GiB free |
-| Python/Git | Python 3.10.11 qua `py`; Git 2.50.0.windows.1 |
-| Docker | CLI 29.5.3, Compose 5.1.4; `docker compose config --quiet` passed; Docker engine pipe bị Access denied |
-| ROS/Gazebo/build | Không tìm thấy `ros2`, `colcon`, `gz`, `cmake`, `gcc` trong PATH; không cài trên Windows theo workflow |
-| Serial | Windows liệt kê COM3 và COM4; không liên hệ chúng với RPLIDAR |
-| USB/GPU/network | WMI/PnP và adapter query bị Access denied; không thể xác nhận thiết bị/accelerator từ phiên này |
-| Repository | Ban đầu chỉ có `agent.md`, `architecture.md`, `environment.md`; chưa có `.git` hoặc remote |
+| OS/kernel | Ubuntu 24.04.4 LTS, kernel 7.0.0-44-generic |
+| Architecture/CPU | x86_64; Intel Core i5-12450HX, 8 cores / 12 logical CPUs |
+| RAM/swap | 11 GiB RAM, 4 GiB swap |
+| GPU | NVIDIA GeForce RTX 2050, 4 GiB; Gazebo/RViz were not listed as GPU clients in the later resource snapshot |
+| Storage | Root NVMe filesystem 468 GiB total, 377 GiB available lúc kiểm tra |
+| ROS/Gazebo | ROS 2 Jazzy, Gazebo Sim 8.11.0, `gz_ros2_control` và RViz2 có sẵn |
+| Validation | `colcon build`, 5 package tests, static validation, Xacro/URDF và headless simulation acceptance pass |
+| Physical hardware | Chưa xác minh LiDAR thật trên máy local |
 
-Windows là máy phát triển, không phải Intel NUC. Local Docker Desktop engine cũng không dùng được trong phiên do quyền pipe. Repo không cài ROS/Gazebo trực tiếp lên Windows.
+Build và simulation local chạy trực tiếp trên ROS 2, không cần Docker. Pi deployment chưa dùng phiên bản sửa lỗi cuối cùng.
 
 ## Raspberry Pi target — `mro-rasp-02`
 
@@ -34,7 +32,7 @@ Thông tin được đọc qua SSH; không sửa host OS.
 | Network | `eth0` và `wlan0` UP |
 | USB/serial | Chỉ thấy USB root hubs; không thấy thiết bị USB ngoài, `/dev/serial/by-id`, `/dev/ttyUSB*` hay `/dev/ttyACM*` |
 | Docker/ROS/Gazebo | `docker`, `ros2`, `colcon`, `gz` không có trong PATH; Docker service inactive; `/opt/ros` chưa được kiểm chứng do Docker/container không tồn tại |
-| Project checkout | Final Sprint 01 source deployed to `/home/admin/pns-amr-deploy/sprint01-20261223-152115`; Python/Bash/XML checks and 3 pure helper tests passed there |
+| Project checkout | Earlier pre-fix source snapshot deployed to `/home/admin/pns-amr-deploy/sprint01-20261223-152115`; it did not include the current Linux fixes |
 
 SSH authentication hoạt động sau khi người dùng cấp thông tin xác thực trực tiếp. Mật khẩu không được ghi vào repo hoặc script. Target Pi chưa phải môi trường ROS Jazzy khả dụng vì Docker runtime đang thiếu. Không cài Docker hoặc thay đổi system service vì đó là thay đổi hệ thống ngoài checkout và chưa được cấp quyền rõ ràng.
 
@@ -44,4 +42,4 @@ NUC chưa được kết nối trong phiên. OS, CPU, RAM, storage, GPU, ROS 2 J
 
 ## Kết luận
 
-Windows dùng cho source editing. Pi là ARM64 target và source đã được deploy; build/test ROS bị BLOCKED cho tới khi Docker Engine và Compose plugin hoạt động trên Debian host. Repository có Dockerfile/Compose cho ARM64 và AMD64 để dùng sau khi runtime được cấp. Hardware LiDAR validation bị BLOCKED do không có LiDAR gắn vào Pi.
+Linux local là môi trường build, test và simulation đã xác minh trên AMD64. Pi vẫn là target ARM64 nhưng build/runtime chưa xác minh vì Docker Engine và Compose plugin chưa sẵn sàng. Source đã được deploy trước các sửa đổi hiện tại. Hardware LiDAR validation trên Pi bị BLOCKED do chưa có LiDAR kết nối.

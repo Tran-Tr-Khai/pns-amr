@@ -1,17 +1,18 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pns_amr">
   <!-- Simulation defaults only. Replace after physical measurement. -->
-  <xacro:arg name="wheel_radius" default="0.075"/>
-  <xacro:arg name="caster_radius" default="0.035"/>
-  <xacro:arg name="wheel_separation" default="0.420"/>
-  <xacro:arg name="chassis_length" default="0.500"/>
-  <xacro:arg name="chassis_width" default="0.380"/>
-  <xacro:arg name="chassis_height" default="0.160"/>
-  <xacro:arg name="base_height" default="0.160"/>
-  <xacro:arg name="lidar_x" default="0.080"/>
-  <xacro:arg name="lidar_z" default="0.145"/>
-  <xacro:arg name="imu_x" default="0.000"/>
-  <xacro:arg name="camera_x" default="0.180"/>
+  <xacro:property name="defaults" value="${xacro.load_yaml('../config/simulation_defaults.yaml')['robot']}"/>
+  <xacro:arg name="wheel_radius" default="${defaults.wheel_radius}"/>
+  <xacro:arg name="caster_radius" default="${defaults.caster_radius}"/>
+  <xacro:arg name="wheel_separation" default="${defaults.wheel_separation}"/>
+  <xacro:arg name="chassis_length" default="${defaults.chassis_length}"/>
+  <xacro:arg name="chassis_width" default="${defaults.chassis_width}"/>
+  <xacro:arg name="chassis_height" default="${defaults.chassis_height}"/>
+  <xacro:arg name="base_height" default="${defaults.base_height}"/>
+  <xacro:arg name="lidar_x" default="${defaults.lidar_x}"/>
+  <xacro:arg name="lidar_z" default="${defaults.lidar_z}"/>
+  <xacro:arg name="imu_x" default="${defaults.imu_x}"/>
+  <xacro:arg name="camera_x" default="${defaults.camera_x}"/>
   <xacro:arg name="controller_config" default=""/>
 
   <xacro:property name="wheel_radius_value" value="$(arg wheel_radius)"/>

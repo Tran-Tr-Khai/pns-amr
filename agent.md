@@ -17,8 +17,8 @@ When deployment instructions conflict, `environment.md` takes precedence. For ar
 - Work autonomously within the authorized scope.
 - Do not ask for confirmation on minor, reversible technical decisions.
 - Inspect the existing environment and source code before making changes.
-- Write source code locally on Windows.
-- Deploy, build and execute tests remotely on Raspberry Pi through SSH.
+- Develop, build and test locally on the Linux Ubuntu 24.04 machine with ROS 2 Jazzy and Gazebo.
+- Use Raspberry Pi over SSH for ARM64 deployment and hardware integration when its runtime is available.
 - Preserve the Debian 12 host operating system.
 - Maintain ARM64 and AMD64 compatibility.
 - Resolve build errors and test failures before declaring completion.
@@ -30,7 +30,7 @@ When deployment instructions conflict, `environment.md` takes precedence. For ar
 
 Complete Sprint 01 — Robotics Foundation according to `architecture.md` and `environment.md`.
 
-Do not stop at planning or source-code generation. Execute the full implementation, deployment, build, test and debugging workflow.
+Do not stop at planning or source-code generation. Execute the local implementation, build, test and simulation workflow. Test on Raspberry Pi when its ROS/Docker runtime is available.
 
 Document all verified results, limitations and remaining blockers.
 

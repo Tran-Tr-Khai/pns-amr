@@ -13,13 +13,18 @@ Visualization Manager:
     - Class: rviz_default_plugins/TF
       Name: TF
       Enabled: true
+      Show Axes: false
+      Show Names: false
     - Class: rviz_default_plugins/LaserScan
       Name: LaserScan
       Enabled: true
       Topic:
         Value: /scan
         Reliability Policy: Best Effort
-      Size (m): 0.025
+      Decay Time: 0
+      Size (Pixels): 3
+      Size (m): 0.01
+      Style: Points
   Global Options:
     Fixed Frame: laser_link
     Background Color: 38; 42; 48

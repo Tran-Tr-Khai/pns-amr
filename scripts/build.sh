@@ -8,7 +8,9 @@ if [[ ! -r "$setup_file" ]]; then
   printf 'ROS setup file not found: %s\n' "$setup_file" >&2
   exit 2
 fi
+set +u
 source "$setup_file"
+set -u
 if ! command -v colcon >/dev/null 2>&1; then
   printf 'colcon is not installed.\n' >&2
   exit 2

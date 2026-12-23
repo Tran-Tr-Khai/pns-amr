@@ -1,16 +1,16 @@
-## Development Workflow — Windows to Remote Raspberry Pi
+## Development and Test Environment
 
 ### Environment
 
-Development machine:
-- Windows
-- VS Code
-- AI Coding Agent
-- Git
-- PowerShell
-- OpenSSH Client
+Local development and simulation machine:
+- Ubuntu 24.04.4 LTS, x86_64
+- Intel Core i5-12450HX, 8 cores / 12 logical CPUs
+- ROS 2 Jazzy
+- Gazebo Sim 8.11.0
+- RViz2 and gz_ros2_control
+- Git and Bash
 
-Remote execution machine:
+ARM64 deployment target:
 - Hostname: mro-rasp-02
 - SSH user: admin
 - Raspberry Pi 5 Model B
@@ -18,7 +18,8 @@ Remote execution machine:
 - RAM: 4GB
 - NVMe: 128GB
 - Host OS: Debian 12
-- Runtime: Docker + ROS 2 Jazzy + Ubuntu 24.04 container
+- Host runtime: Docker and Compose are currently unavailable
+- Intended runtime: ROS 2 Jazzy and Gazebo-compatible Ubuntu 24.04 container
 
 Future target platform:
 - Intel NUC
@@ -27,13 +28,13 @@ Future target platform:
 
 ### Development Strategy
 
-Windows is the primary source-code development environment.
+Use the local Ubuntu machine as the primary source-code, build, test and simulation environment.
 
-Raspberry Pi is the remote build, execution, integration and testing environment.
+Run scripts/build.sh, scripts/test.sh, scripts/validate_static.sh and scripts/test_simulation.sh locally.
 
-Do not install ROS 2 or Gazebo directly on Windows. Do not reinstall the Raspberry Pi operating system.
+Use the Raspberry Pi for ARM64 build/runtime checks and hardware integration after its container runtime is available. Do not change or reinstall the Debian host operating system as part of routine project work.
 
-Implement all source code on Windows, synchronize the repository to Raspberry Pi, and execute Robotics workloads remotely through SSH.
+Windows may be used to edit source or run the PowerShell deployment tools, but ROS and Gazebo testing should use the Linux machine.
 
 ### Remote Development Automation
 
@@ -54,26 +55,24 @@ Exclude unnecessary build artifacts, Git metadata when appropriate, caches, secr
 
 Never delete remote files or overwrite user modifications without checking.
 
-### Autonomous Engineering Loop
+### Engineering and Deployment Workflow
 
-The AI Agent must actively perform the following workflow:
+The AI Agent should perform the following workflow:
 
 1. Inspect the local repository.
 2. Implement the required source code.
-3. Validate local files.
-4. Synchronize source code to Raspberry Pi.
-5. Execute build commands through SSH.
-6. Run automated tests remotely.
-7. Retrieve execution logs.
-8. Analyze and resolve errors.
-9. Repeat the build-test-fix cycle.
-10. Produce a verified implementation report.
+3. Run static checks and build locally on Ubuntu.
+4. Run unit tests and headless simulation acceptance locally.
+5. Analyze failures and repeat the build-test-fix cycle.
+6. If the Pi runtime is available, deploy to a new or verified project path.
+7. Run ARM64 build and integration checks through SSH.
+8. Retrieve logs and document results, limitations and blockers.
 
-Do not stop after generating source code.
+Do not report Pi, physical sensor or RViz GUI validation without execution evidence.
 
 Do not claim a test has passed without execution evidence.
 
-If SSH access, permissions or hardware availability block a task, document the blocker and continue with independent tasks.
+If SSH access, target runtime or hardware availability block a check, document the blocker and continue with local checks.
 
 Use Git to manage stable development checkpoints. Do not push to a remote repository without authorization.
 

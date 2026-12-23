@@ -5,8 +5,10 @@ if [[ -z "${SLLIDAR_MODEL:-}" ]]; then
   printf 'Set SLLIDAR_MODEL after reading the physical label (for example a1 or s2).\n' >&2
   exit 2
 fi
+set +u
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../robot_ws" && pwd)/install/setup.bash"
+set -u
 rviz_mode=false
 if [[ -n "${DISPLAY:-}" ]]; then rviz_mode=true; fi
 if [[ "${SLLIDAR_MODEL,,}" == "s2e" ]]; then

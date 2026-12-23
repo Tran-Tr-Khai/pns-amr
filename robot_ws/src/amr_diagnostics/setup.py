@@ -15,6 +15,8 @@ setup(
         ),
     ],
     install_requires=["setuptools"],
+    tests_require=["pytest"],
+    test_suite="test.test_status",
     zip_safe=True,
     maintainer="PNS-AMR Engineering",
     maintainer_email="robotics@example.invalid",

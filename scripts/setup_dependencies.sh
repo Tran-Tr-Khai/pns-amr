@@ -17,7 +17,9 @@ if ! command -v vcs >/dev/null 2>&1; then
 fi
 
 # In the project container this command runs as root. On a host, rosdep may request apt permissions.
+set +u
 source "$setup_file"
+set -u
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ ! -d "$workspace_dir/src/sllidar_ros2" ]]; then
   vcs import --input "$repo_root/third_party/ros2.repos" "$workspace_dir/src"

@@ -8,8 +8,10 @@ if [[ ! -r "$source_file" || ! -r "$workspace_setup" ]]; then
   printf 'ROS or workspace setup is missing. Build the workspace first.\n' >&2
   exit 2
 fi
+set +u
 source "$source_file"
 source "$workspace_setup"
+set -u
 mode="${1:-gui}"
 case "$mode" in
   gui) exec ros2 launch amr_bringup simulation.launch.py gui:=true rviz:=true ;;

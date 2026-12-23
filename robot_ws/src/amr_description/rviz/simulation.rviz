@@ -20,17 +20,20 @@ Visualization Manager:
       Name: TF
       Enabled: true
       Show Axes: true
-      Show Names: true
+      Show Names: false
     - Class: rviz_default_plugins/LaserScan
       Name: LaserScan
       Enabled: true
       Topic:
         Value: /scan
         Reliability Policy: Best Effort
-      Size (m): 0.025
+      Decay Time: 0
+      Size (Pixels): 3
+      Size (m): 0.01
+      Style: Points
     - Class: rviz_default_plugins/Odometry
       Name: Odometry
-      Enabled: true
+      Enabled: false
       Topic:
         Value: /diff_drive_controller/odom
         Reliability Policy: Reliable
