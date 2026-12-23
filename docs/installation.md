@@ -1,45 +1,62 @@
-# Cài đặt và phát triển
+# Cài đặt và build
 
-## Máy Windows
+Chạy các lệnh từ thư mục chứa [README](../README.md).
 
-Windows chỉ lưu mã nguồn và chạy các script SSH/SCP. Không cài ROS 2 hoặc Gazebo trực tiếp trên Windows. Cần OpenSSH Client, PowerShell 5.1+ và một cấu hình SSH khả dụng. Không lưu mật khẩu/private key vào repository. Các mặc định host/user có thể thay bằng `PNS_AMR_HOST`, `PNS_AMR_USER`, `PNS_AMR_REMOTE_ROOT`.
+## Ubuntu 24.04
 
-Mặc định, deployment tạo thư mục `sprint01-<timestamp>` mới trong `/home/admin/pns-amr-deploy` bằng archive/SCP; không ghi đè checkout cũ. Archive bỏ `.git`, cache, thư mục build, file môi trường và khóa. `-Mode Git -GitRef <branch>` có thể clone ref đã được publish trên `origin`; nó không push commit. Repo phiên hiện tại chưa có origin, vì vậy SCP được dùng cho source changes trong working tree. Ví dụ:
+Máy cần ROS 2 Jazzy Desktop, Gazebo Harmonic, ros_gz, gz_ros2_control, ros2_controllers, colcon và rosdep. Nếu đã có đủ như trên máy Linux của dự án, chuyển thẳng đến bước build.
 
-```powershell
-$env:PNS_AMR_HOST = 'mro-rasp-02'
-$env:PNS_AMR_USER = 'admin'
-./scripts/deploy.ps1
-./scripts/remote-health.ps1
-./scripts/remote-build.ps1 -ProjectPath /home/admin/pns-amr-deploy/sprint01-<timestamp>
-./scripts/remote-test.ps1 -ProjectPath /home/admin/pns-amr-deploy/sprint01-<timestamp>
-```
-
-SSH password prompt có thể xuất hiện nếu chưa cấu hình SSH agent/key. Dùng SSH config/agent cho các lần chạy lặp lại.
-
-## Pi và Docker
-
-Pi host giữ Debian 12. Nếu Docker chưa có, người quản trị host cần cài/khôi phục Docker Engine và Compose plugin theo quy trình hệ thống đã duyệt. Các script không cài package hệ thống hoặc gọi `sudo`.
-
-Tại checkout đã deploy, cấu hình platform nếu cần rồi build image và workspace:
+Trên máy đã cấu hình kho apt ROS 2 Jazzy, cài các gói sau.
 
 ```bash
-cd /home/admin/pns-amr-deploy/sprint01-<timestamp>
-cp .env.example .env
-docker compose build amr
-docker compose run --rm amr bash -lc 'source /opt/ros/jazzy/setup.bash && cd /workspace/robot_ws && rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y && colcon build --symlink-install'
+sudo apt update
+sudo apt install ros-jazzy-desktop ros-jazzy-ros-gz ros-jazzy-gz-ros2-control \
+  ros-jazzy-ros2-controllers ros-jazzy-ros2-control ros-jazzy-xacro \
+  python3-colcon-common-extensions python3-rosdep python3-vcstool python3-flake8 liburdfdom-tools
 ```
 
-`compose.yaml` mặc định là ARM64. Chọn `PNS_AMR_PLATFORM=linux/amd64` cho Intel NUC. Container mặc định dùng UID/GID 1000 để artifact trong bind mount thuộc tài khoản `admin`; có thể đặt `PNS_AMR_UID`/`PNS_AMR_GID` nếu host dùng ID khác. Dữ liệu ROS nằm trong named volume; workspace được bind mount để artifact được lưu trong checkout. Container dùng network host cho ROS 2 DDS.
-
-Chạy build/test/health/log/stop từ Windows bằng `remote-build.ps1`, `remote-test.ps1`, `remote-health.ps1`, `remote-logs.ps1` và `remote-stop.ps1`. `remote-stop.ps1` chỉ gọi `docker compose stop amr`, không xóa volume hoặc thư mục dự án.
-
-## Dependency
-
-Image cài ROS 2 Jazzy, Gazebo/`ros_gz`, `gz_ros2_control`, controller packages, RViz2, rosdep, colcon và pytest. Workspace dependency được cài bằng:
+Nếu chưa khởi tạo rosdep, chạy `sudo rosdep init` một lần. Sau đó cài các phụ thuộc của workspace.
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+rosdep update
 rosdep install --from-paths robot_ws/src --ignore-src --rosdistro jazzy -r -y
 ```
 
-Nếu rosdep yêu cầu package mới, build trong container với quyền container. Không cài ROS/Gazebo lên Debian host để thay Docker runtime.
+## Build và kiểm tra
+
+```bash
+bash scripts/build.sh
+bash scripts/validate_static.sh
+bash scripts/test.sh
+```
+
+Tiếp theo, [mở mô phỏng và điều khiển xe](../README.md#chạy-robot). Các script tự nạp môi trường ROS.
+
+## LiDAR thật nếu có
+
+Mô phỏng đã có LiDAR ảo. Để dùng thiết bị thật, dừng mô phỏng và cài driver Slamtec theo phiên bản trong `third_party/ros2.repos`.
+
+```bash
+bash scripts/setup_dependencies.sh
+bash scripts/build.sh
+ls -l /dev/serial/by-id/
+```
+
+Với thiết bị USB, thay model và đường dẫn ví dụ bằng thông tin trên nhãn và cổng có quyền đọc ghi.
+
+```bash
+SLLIDAR_MODEL=a1 SLLIDAR_PORT=/dev/serial/by-id/THIET_BI bash scripts/run_lidar.sh
+```
+
+Với S2E, đặt `SLLIDAR_UDP_IP` và `SLLIDAR_UDP_PORT` theo cấu hình thiết bị rồi chạy `SLLIDAR_MODEL=s2e bash scripts/run_lidar.sh`. Kiểm tra dữ liệu trong terminal khác bằng `source robot_ws/install/setup.bash` rồi `ros2 topic hz /scan`. Phần này chưa được xác nhận trên LiDAR thật.
+
+## Raspberry Pi qua Docker nếu cần
+
+Trên Pi ARM64 có Docker Engine và Compose, mở thư mục dự án và chạy các lệnh sau. Quy trình này chưa được xác nhận trên Pi.
+
+```bash
+docker compose build amr
+docker compose run --rm amr bash scripts/build.sh
+docker compose run --rm amr bash scripts/run_simulation.sh headless
+```

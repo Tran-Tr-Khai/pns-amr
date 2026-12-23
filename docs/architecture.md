@@ -1,64 +1,41 @@
-# Kiến trúc Sprint 01
+# Kiến trúc PNS-AMR đã triển khai
 
-## Biên giới thành phần
+[Hướng dẫn cài đặt](installation.md) · [Chạy mô phỏng](../README.md)
+
+## Luồng điều khiển và cảm biến
 
 ```mermaid
-flowchart TB
-  subgraph Simulation profile
-    W[Gazebo Harmonic factory world]
-    R[URDF/Xacro + gz_ros2_control]
-    C[Controller Manager]
-    D[diff_drive_controller]
-    B[ros_gz_bridge]
-    W --> R --> C --> D
-    W --> B
-  end
-  subgraph ROS graph
-    T[robot_state_publisher]
-    J[joint_state_broadcaster]
-    O[/odom and odom to base_footprint/]
-    L[/scan and /imu/data]
-    X[/diagnostics]
-    T --> J
-    D --> O
-    B --> L
-    L --> X
-  end
-  M[Future real-hardware interface: not implemented] -. later review .-> C
+flowchart LR
+  K["Bàn phím"] -->|TwistStamped| D["diff_drive_controller"]
+  D -->|Vận tốc bánh| G["Gazebo + gz_ros2_control"]
+  G -->|Vị trí bánh| D
+  G --> J["joint_state_broadcaster"]
+  J -->|/joint_states| R["robot_state_publisher"]
+  R -->|TF thân xe và cảm biến| V["RViz2"]
+  D -->|TF odom| V
+  D -->|Odometry| K
+  G --> B["ros_gz_bridge"]
+  B -->|/scan| V
+  B -->|/scan, /imu/data, /clock| A["amr_diagnostics"]
+  J -->|/joint_states| A
 ```
 
-## Frame ownership
+## Mã nguồn
 
-- `diff_drive_controller`: dynamic `odom -> base_footprint` transform and odometry, derived from simulated wheel position feedback.
-- `robot_state_publisher`: `base_footprint -> base_link`, wheel transforms from `/joint_states`, and fixed LiDAR, IMU and camera transforms from robot description.
-- `map`: reserved for future localization/SLAM. No publisher in Sprint 01.
-- No static transform duplicates a robot-description joint.
+| Package trong `robot_ws/src` | Chức năng |
+|---|---|
+| [amr_bringup](../robot_ws/src/amr_bringup) | Khởi động mô phỏng hoặc LiDAR thật, cấu hình cầu nối Gazebo và ROS |
+| [amr_description](../robot_ws/src/amr_description) | Mô hình URDF/Xacro, vị trí bánh và cảm biến, cấu hình RViz |
+| [amr_simulation](../robot_ws/src/amr_simulation) | Môi trường nhà máy trong `worlds/factory.sdf` |
+| [amr_control](../robot_ws/src/amr_control) | Cấu hình hai controller trong `config/controllers.yaml` |
+| [amr_diagnostics](../robot_ws/src/amr_diagnostics) | Theo dõi tài nguyên máy, cảm biến, đồng hồ và controller qua `/diagnostics` |
 
-REP-103 axes are used: x forward, y left and z up. The LiDAR and IMU sensor frame axes use the ROS convention. Wheel joints use an axis direction chosen so positive simulated joint command rolls forward in +x.
+## Chuyển động và tọa độ
 
-## ROS communication contract
+Bàn phím gửi `TwistStamped` đến `/diff_drive_controller/cmd_vel` theo giờ mô phỏng. Controller giới hạn tốc độ tiến/lùi ở 0,30 m/s và tốc độ quay ở 0,80 rad/s. Khi lệnh quá 0,5 giây, controller đưa vận tốc mục tiêu về 0.
 
-| Name | Type | Publisher | Consumer | Frame/QoS and rate |
-|---|---|---|---|---|
-| `/scan` | `sensor_msgs/msg/LaserScan` | Gazebo sensor via `ros_gz_bridge`; physical profile via Slamtec driver | RViz2, diagnostics | `laser_link`; sensor best-effort; simulation configured 10 Hz |
-| `/imu/data` | `sensor_msgs/msg/Imu` | Gazebo sensor via bridge | diagnostics, future estimator | `imu_link`; sensor best-effort; simulation configured 50 Hz |
-| `/joint_states` | `sensor_msgs/msg/JointState` | `joint_state_broadcaster` | `robot_state_publisher`, diagnostics | wheel positions and velocities; 100 Hz controller manager |
-| `/diff_drive_controller/cmd_vel` | `geometry_msgs/msg/TwistStamped` | simulation teleop/operator | `diff_drive_controller` | body x velocity and z angular velocity; timeout 0.5 s |
-| `/diff_drive_controller/odom` | `nav_msgs/msg/Odometry` | `diff_drive_controller` | RViz2, diagnostics/future estimator | `odom -> base_footprint`; 50 Hz |
-| `/diagnostics` | `diagnostic_msgs/msg/DiagnosticArray` | `amr_diagnostics` | operator/monitoring | 1 Hz wall timer; levels OK/WARN/ERROR/STALE |
-| `/tf`, `/tf_static` | `tf2_msgs/msg/TFMessage` | controller and robot state publisher | RViz2, future ROS nodes | dynamic and fixed transforms have distinct owners |
-| `/clock` | `rosgraph_msgs/msg/Clock` | Gazebo via bridge | nodes using simulation time | simulation time |
+Controller tính quãng đường từ phản hồi bánh xe, phát `/diff_drive_controller/odom` ở 50 Hz và cập nhật phép biến đổi `odom → base_footprint`. Từ đó, `robot_state_publisher` nối tới `base_link`, các bánh và cảm biến. RViz dùng màu đỏ cho X hướng trước, xanh lá cho Y hướng trái và xanh dương cho Z hướng lên theo từng hệ tọa độ.
 
-Topic names are ROS parameters or standard controller names and can be remapped. Namespaces are supported by ROS 2; multi-robot behavior is not implemented or tested.
+LiDAR mô phỏng phát `/scan` trong hệ `laser_link`, IMU phát `/imu/data` trong hệ `imu_link`. Khi chạy riêng LiDAR thật, driver Slamtec cung cấp `/scan`.
 
-## Execution profiles
-
-```text
-SIMULATION: Gazebo -> gz_ros2_control -> wheel position/velocity feedback
-            diff_drive_controller -> simulated joints and odometry
-
-REAL HARDWARE: future reviewed hardware plugin -> verified MCU/driver/encoders
-               not included; no hardware profile is loaded by Sprint 01
-```
-
-Controller radius and separation are marked simulation defaults. The robot URDF and controller configuration must be updated together when the geometry changes. Hardware values require physical measurement.
+Kích thước và khối lượng hiện dùng giá trị mô phỏng. Hệ thống chưa có điều khiển động cơ thật hoặc định vị trên bản đồ.
