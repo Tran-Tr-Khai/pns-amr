@@ -1,0 +1,27 @@
+name: ROS 2 Jazzy
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    env:
+      PNS_AMR_PLATFORM: linux/amd64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ROS container
+        run: docker compose build amr
+      - name: Import pinned dependencies, validate, build, and test
+        run: >-
+          docker compose run --rm amr bash -lc
+          'source /opt/ros/jazzy/setup.bash &&
+          cd /workspace &&
+          bash scripts/setup_dependencies.sh &&
+          bash scripts/validate_static.sh &&
+          bash scripts/build.sh &&
+          bash scripts/validate_static.sh &&
+          bash scripts/test.sh'
+      - name: Headless simulation acceptance
+        run: docker compose run --rm amr bash -lc 'source /opt/ros/jazzy/setup.bash && cd /workspace && bash scripts/test_simulation.sh'

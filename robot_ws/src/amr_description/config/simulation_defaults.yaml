@@ -1,0 +1,13 @@
+# All dimensions and masses are unverified simulation defaults, SI units.
+robot:
+  wheel_radius: 0.075
+  caster_radius: 0.035
+  wheel_separation: 0.420
+  chassis_length: 0.500
+  chassis_width: 0.380
+  chassis_height: 0.160
+  base_height: 0.160
+  lidar_x: 0.080
+  lidar_z: 0.145
+  imu_x: 0.000
+  camera_x: 0.180

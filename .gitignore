@@ -1,0 +1,29 @@
+# ROS 2 / colcon build products
+robot_ws/build/
+robot_ws/install/
+robot_ws/log/
+robot_ws/src/sllidar_ros2/
+.ros/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519*
+
+# IDE and operating-system files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Runtime data
+logs/
+bags/
+recordings/
+

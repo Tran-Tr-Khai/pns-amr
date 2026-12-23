@@ -1,0 +1,26 @@
+amr_diagnostics:
+  ros__parameters:
+    scan_topic: /scan
+    imu_topic: /imu/data
+    joint_states_topic: /joint_states
+    clock_topic: /clock
+    publish_period_sec: 1.0
+    sensor_warn_after_sec: 0.5
+    sensor_stale_after_sec: 2.0
+    clock_stale_after_sec: 2.0
+    cpu_warn_percent: 80.0
+    cpu_error_percent: 95.0
+    memory_warn_percent: 85.0
+    memory_error_percent: 95.0
+    disk_warn_percent: 85.0
+    disk_error_percent: 95.0
+    temperature_warn_c: 75.0
+    temperature_error_c: 85.0
+    scan_expected_hz: 10.0
+    scan_min_frequency_ratio: 0.8
+    simulation_clock_required: true
+    required_sensors: [lidar, imu, joint_states]
+    profile_name: simulation
+    expected_nodes: [robot_state_publisher, controller_manager, ros_gz_bridge]
+    controller_manager_service: /controller_manager/list_controllers
+    required_controllers: [joint_state_broadcaster, diff_drive_controller]

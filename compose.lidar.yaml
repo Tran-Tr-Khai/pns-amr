@@ -1,0 +1,6 @@
+services:
+  amr:
+    devices:
+      - "${SLLIDAR_DEVICE_PATH:?Set SLLIDAR_DEVICE_PATH to a verified by-id path}:/dev/sllidar:rw"
+    group_add:
+      - "${SLLIDAR_GID:?Set SLLIDAR_GID to the device node's group ID}"

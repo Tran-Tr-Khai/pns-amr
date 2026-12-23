@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="pns_amr">
+  <!-- Simulation defaults only. Replace after physical measurement. -->
+  <xacro:arg name="wheel_radius" default="0.075"/>
+  <xacro:arg name="caster_radius" default="0.035"/>
+  <xacro:arg name="wheel_separation" default="0.420"/>
+  <xacro:arg name="chassis_length" default="0.500"/>
+  <xacro:arg name="chassis_width" default="0.380"/>
+  <xacro:arg name="chassis_height" default="0.160"/>
+  <xacro:arg name="base_height" default="0.160"/>
+  <xacro:arg name="lidar_x" default="0.080"/>
+  <xacro:arg name="lidar_z" default="0.145"/>
+  <xacro:arg name="imu_x" default="0.000"/>
+  <xacro:arg name="camera_x" default="0.180"/>
+  <xacro:arg name="controller_config" default=""/>
+
+  <xacro:property name="wheel_radius_value" value="$(arg wheel_radius)"/>
+  <xacro:property name="caster_radius_value" value="$(arg caster_radius)"/>
+  <xacro:property name="wheel_separation_value" value="$(arg wheel_separation)"/>
+  <xacro:property name="chassis_length_value" value="$(arg chassis_length)"/>
+  <xacro:property name="chassis_width_value" value="$(arg chassis_width)"/>
+  <xacro:property name="chassis_height_value" value="$(arg chassis_height)"/>
+  <xacro:property name="base_height_value" value="$(arg base_height)"/>
+  <xacro:property name="lidar_x_value" value="$(arg lidar_x)"/>
+  <xacro:property name="lidar_z_value" value="$(arg lidar_z)"/>
+  <xacro:property name="imu_x_value" value="$(arg imu_x)"/>
+  <xacro:property name="camera_x_value" value="$(arg camera_x)"/>
+
+  <xacro:include filename="$(find amr_description)/urdf/chassis.xacro"/>
+  <xacro:include filename="$(find amr_description)/urdf/wheels.xacro"/>
+  <xacro:include filename="$(find amr_description)/urdf/sensors.xacro"/>
+  <xacro:include filename="$(find amr_description)/urdf/ros2_control.xacro"/>
+
+  <link name="base_footprint"/>
+  <xacro:amr_chassis length="${chassis_length_value}" width="${chassis_width_value}" height="${chassis_height_value}"/>
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/><origin xyz="0 0 ${base_height_value}"/>
+  </joint>
+
+  <xacro:drive_wheel side="left" y="${wheel_separation_value / 2}" radius="${wheel_radius_value}" z="${wheel_radius_value - base_height_value}"/>
+  <xacro:drive_wheel side="right" y="${-wheel_separation_value / 2}" radius="${wheel_radius_value}" z="${wheel_radius_value - base_height_value}"/>
+  <xacro:caster x="${-chassis_length_value * 0.36}" z="${caster_radius_value - base_height_value}" radius="${caster_radius_value}"/>
+  <xacro:amr_sensors lidar_x="${lidar_x_value}" lidar_z="${lidar_z_value}" imu_x="${imu_x_value}" camera_x="${camera_x_value}"/>
+  <xacro:amr_ros2_control config="$(arg controller_config)"/>
+</robot>

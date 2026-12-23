@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Simulation chassis mass and inertia; replace with measured CAD/scale data. -->
+  <xacro:property name="wheel_joint_x" value="0.000"/>
+  <xacro:macro name="amr_chassis" params="length width height">
+    <link name="base_link">
+      <inertial>
+        <origin xyz="0 0 0"/><mass value="18.0"/>
+        <inertia ixx="0.242" ixy="0" ixz="0" iyy="0.416" iyz="0" izz="0.574"/>
+      </inertial>
+      <visual><geometry><box size="${length} ${width} ${height}"/></geometry><material name="chassis_blue"><color rgba="0.10 0.28 0.48 1"/></material></visual>
+      <collision><geometry><box size="${length} ${width} ${height}"/></geometry></collision>
+    </link>
+    <!-- Visual markers only; actual battery/computer dimensions remain unverified. -->
+    <link name="battery_compartment_link">
+      <visual><origin xyz="0 0 0"/><geometry><box size="0.24 0.25 0.045"/></geometry><material name="battery_yellow"><color rgba="0.86 0.56 0.12 1"/></material></visual>
+    </link>
+    <joint name="battery_compartment_joint" type="fixed"><parent link="base_link"/><child link="battery_compartment_link"/><origin xyz="-0.07 0 0.102"/></joint>
+    <link name="computing_compartment_link">
+      <visual><geometry><box size="0.16 0.14 0.060"/></geometry><material name="compute_gray"><color rgba="0.15 0.17 0.19 1"/></material></visual>
+    </link>
+    <joint name="computing_compartment_joint" type="fixed"><parent link="base_link"/><child link="computing_compartment_link"/><origin xyz="0.16 0 0.112"/></joint>
+  </xacro:macro>
+</robot>

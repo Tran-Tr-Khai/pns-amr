@@ -1,0 +1,37 @@
+services:
+  amr:
+    image: pns-amr-ros2:jazzy
+    build:
+      context: .
+      dockerfile: Dockerfile
+    platform: ${PNS_AMR_PLATFORM:-linux/arm64}
+    user: "${PNS_AMR_UID:-1000}:${PNS_AMR_GID:-1000}"
+    working_dir: /workspace
+    network_mode: host
+    ipc: host
+    init: true
+    stdin_open: true
+    tty: true
+    volumes:
+      - .:/workspace:rw
+      - ros_home:/home/ros/.ros
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      SLLIDAR_MODEL: ${SLLIDAR_MODEL:-}
+      SLLIDAR_PORT: ${SLLIDAR_PORT:-/dev/sllidar}
+      SLLIDAR_UDP_IP: ${SLLIDAR_UDP_IP:-}
+      SLLIDAR_UDP_PORT: ${SLLIDAR_UDP_PORT:-}
+
+  amr_gui:
+    extends:
+      service: amr
+    profiles: [gui]
+    environment:
+      DISPLAY: ${DISPLAY:-}
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+volumes:
+  ros_home:
