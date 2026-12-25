@@ -1,12 +1,14 @@
 """Publish host and ROS resource health as diagnostic_msgs/DiagnosticArray."""
 
 import glob
+import math
 import shutil
 import time
 from collections import deque
 
 from amr_diagnostics.status import (
     ERROR,
+    LidarHealth,
     OK,
     STALE,
     WARN,
@@ -93,6 +95,9 @@ class AmrDiagnostics(Node):
         self.declare_parameter('temperature_error_c', 85.0)
         self.declare_parameter('scan_expected_hz', 10.0)
         self.declare_parameter('scan_min_frequency_ratio', 0.8)
+        self.declare_parameter('scan_min_valid_ratio', 0.25)
+        self.declare_parameter('lidar_initialization_timeout_sec', 3.0)
+        self.declare_parameter('lidar_recovery_samples', 5)
         self.declare_parameter('simulation_clock_required', True)
         self.declare_parameter('required_sensors', ['lidar', 'imu', 'joint_states'])
         self.declare_parameter('profile_name', 'simulation')
@@ -118,6 +123,13 @@ class AmrDiagnostics(Node):
         self._last_receipt = {'lidar': None, 'imu': None, 'joint_states': None, 'clock': None}
         self._last_header_ns = {'lidar': None, 'imu': None}
         self._scan_receipts = deque(maxlen=40)
+        self._lidar_min_valid_ratio = float(self.get_parameter('scan_min_valid_ratio').value)
+        self._lidar_health = LidarHealth(
+            time.monotonic(),
+            float(self.get_parameter('lidar_initialization_timeout_sec').value),
+            self._sensor_stale,
+            int(self.get_parameter('lidar_recovery_samples').value),
+        )
         self._sim_time_ns = None
         self._controller_state = None
         self._controller_error = 'Waiting for controller manager service'
@@ -149,7 +161,26 @@ class AmrDiagnostics(Node):
         receipt = time.monotonic()
         self._last_receipt['lidar'] = receipt
         self._scan_receipts.append(receipt)
-        self._last_header_ns['lidar'] = self._stamp_ns(message.header.stamp)
+        stamp_ns = self._stamp_ns(message.header.stamp)
+        self._last_header_ns['lidar'] = stamp_ns
+        range_min = float(message.range_min)
+        range_max = float(message.range_max)
+        ranges = message.ranges
+        valid_count = sum(
+            1 for value in ranges
+            if math.isfinite(value) and range_min <= value <= range_max
+        )
+        valid_ratio = valid_count / len(ranges) if ranges else 0.0
+        error = ''
+        if not message.header.frame_id:
+            error = 'LaserScan has an empty frame_id'
+        elif not ranges or not math.isfinite(range_min) or not math.isfinite(range_max) or range_min >= range_max:
+            error = 'LaserScan has invalid ranges or range limits'
+        elif valid_count == 0:
+            error = 'LaserScan contains no valid range measurements'
+        self._lidar_health.observe(
+            receipt, valid_ratio, message.header.frame_id, error
+        )
 
     def _on_imu(self, message):
         self._last_receipt['imu'] = time.monotonic()
@@ -231,6 +262,48 @@ class AmrDiagnostics(Node):
     def _sensor_status(self, key, topic, now):
         last_receipt = self._last_receipt[key]
         age = None if last_receipt is None else now - last_receipt
+        if key == 'lidar':
+            rate = self._scan_frequency_hz()
+            publishers = self.count_publishers(topic)
+            expected = float(self.get_parameter('scan_expected_hz').value)
+            ratio = float(self.get_parameter('scan_min_frequency_ratio').value)
+            state, level, message = self._lidar_health.status(
+                now,
+                publishers,
+                self._lidar_min_valid_ratio,
+                rate,
+                expected,
+                ratio,
+            )
+            values = {
+                'topic': topic,
+                'state': state,
+                'publishers': publishers,
+                'last_receipt_age_sec': 'unknown' if age is None else f'{age:.3f}',
+                'valid_measurement_ratio': (
+                    'unknown'
+                    if self._lidar_health.valid_ratio is None
+                    else f'{self._lidar_health.valid_ratio:.3f}'
+                ),
+                'measured_frequency_hz': 'warming up' if rate is None else f'{rate:.2f}',
+                'expected_frequency_hz': 'disabled' if expected <= 0 else f'{expected:.2f}',
+                'frame_id': self._lidar_health.frame_id or 'unknown',
+                'header_stamp_ns': self._last_header_ns['lidar'] or 'unknown',
+            }
+            if self._sim_time_ns is not None and self._last_header_ns['lidar'] is not None:
+                header_age = max(
+                    0.0,
+                    (self._sim_time_ns - self._last_header_ns['lidar']) / 1_000_000_000.0,
+                )
+                values['header_age_sec'] = f'{header_age:.3f}'
+                if header_age > self._sensor_stale:
+                    state, level, message = (
+                        'STALE',
+                        STALE,
+                        f'Sensor header stamp is stale by {header_age:.3f} s',
+                    )
+                    values['state'] = state
+            return self._status('sensor/lidar', level, message, values)
         level = age_level(age, self._sensor_warn, self._sensor_stale)
         message = 'No messages received' if age is None else f'Last message age {age:.3f} s'
         values = {'topic': topic}
@@ -243,15 +316,6 @@ class AmrDiagnostics(Node):
                 if header_age > self._sensor_stale:
                     level = STALE
                     message = f'Sensor header stamp is stale by {header_age:.3f} s'
-        if key == 'lidar':
-            rate = self._scan_frequency_hz()
-            expected = float(self.get_parameter('scan_expected_hz').value)
-            ratio = float(self.get_parameter('scan_min_frequency_ratio').value)
-            values['measured_frequency_hz'] = 'warming up' if rate is None else f'{rate:.2f}'
-            values['expected_frequency_hz'] = 'disabled' if expected <= 0 else f'{expected:.2f}'
-            if rate is not None and expected > 0 and rate < expected * ratio and level == OK:
-                level = WARN
-                message = f'LiDAR rate {rate:.2f} Hz is below configured minimum {expected * ratio:.2f} Hz'
         return self._status(key, level, message, values)
 
     def _scan_frequency_hz(self):

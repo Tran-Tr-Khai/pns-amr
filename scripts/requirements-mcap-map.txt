@@ -1,0 +1,5 @@
+mcap>=1.7,<2
+mcap-ros2-support>=0.7,<1
+numpy>=2
+Pillow>=11
+matplotlib>=3.8

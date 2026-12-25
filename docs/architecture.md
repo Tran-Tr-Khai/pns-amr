@@ -2,6 +2,8 @@
 
 [Hướng dẫn cài đặt](installation.md) · [Chạy mô phỏng](../README.md)
 
+[Báo cáo LiDAR giai đoạn 1 và lộ trình phát triển ứng dụng đo](lidar-phase1-review.md)
+
 ## Luồng điều khiển và cảm biến
 
 ```mermaid

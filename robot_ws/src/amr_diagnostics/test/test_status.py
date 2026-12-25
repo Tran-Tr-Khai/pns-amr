@@ -8,6 +8,14 @@ from unittest.mock import Mock
 from amr_diagnostics.node import AmrDiagnostics
 from amr_diagnostics.status import (
     ERROR,
+    LIDAR_DEGRADED,
+    LIDAR_DISCONNECTED,
+    LIDAR_ERROR,
+    LIDAR_INITIALIZING,
+    LIDAR_ONLINE,
+    LIDAR_RECOVERING,
+    LIDAR_STALE,
+    LidarHealth,
     OK,
     STALE,
     WARN,
@@ -45,6 +53,31 @@ class TestDiagnosticStatus(unittest.TestCase):
         """Aggregate status returns the highest-priority condition."""
         self.assertEqual(aggregate_level([OK, WARN]), WARN)
         self.assertEqual(aggregate_level([STALE, ERROR]), ERROR)
+
+    def test_lidar_initialization_and_disconnect(self):
+        """Report startup while waiting, then disconnect after the timeout."""
+        health = LidarHealth(started_at=10.0, initialization_timeout=3.0)
+        self.assertEqual(health.status(11.0, 1, 0.25, None, 8.0, 0.8)[0], LIDAR_INITIALIZING)
+        self.assertEqual(health.status(14.0, 0, 0.25, None, 8.0, 0.8)[0], LIDAR_DISCONNECTED)
+
+    def test_lidar_requires_five_scans_before_online_and_goes_stale(self):
+        """Require a short recovery streak and mark a silent stream stale."""
+        health = LidarHealth(started_at=0.0, stale_after=2.0, recovery_samples=5)
+        for index in range(5):
+            health.observe(index * 0.125, 0.8, 'laser_link')
+        self.assertEqual(health.status(0.55, 1, 0.25, 8.0, 8.0, 0.8)[0], LIDAR_ONLINE)
+        self.assertEqual(health.status(3.0, 1, 0.25, 8.0, 8.0, 0.8)[0], LIDAR_STALE)
+        health.observe(3.1, 0.8, 'laser_link')
+        self.assertEqual(health.status(3.1, 1, 0.25, 8.0, 8.0, 0.8)[0], LIDAR_RECOVERING)
+
+    def test_lidar_invalid_data_and_low_coverage_are_not_online(self):
+        """Reject scans with no valid returns or inadequate angular coverage."""
+        health = LidarHealth(started_at=0.0)
+        health.observe(0.0, 0.0, 'laser_link', 'LaserScan contains no valid range measurements')
+        self.assertEqual(health.status(0.1, 1, 0.25, 8.0, 8.0, 0.8)[0], LIDAR_ERROR)
+        for index in range(5):
+            health.observe(1.0 + index * 0.125, 0.1, 'laser_link')
+        self.assertEqual(health.status(1.6, 1, 0.25, 8.0, 8.0, 0.8)[0], LIDAR_DEGRADED)
 
     def test_controller_request_timeout_clears_stale_state(self):
         """A hung controller service must not leave an old active state behind."""

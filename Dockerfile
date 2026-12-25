@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-ament-lint-auto \
     ros-jazzy-controller-manager-msgs \
     ros-jazzy-diagnostic-msgs \
+    ros-jazzy-foxglove-bridge \
     ros-jazzy-gz-ros2-control \
     ros-jazzy-robot-state-publisher \
     ros-jazzy-ros-gz \

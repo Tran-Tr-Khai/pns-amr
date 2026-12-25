@@ -64,6 +64,21 @@ def _launch_for_model(context):
             output='screen',
         ),
         Node(
+            package='foxglove_bridge',
+            executable='foxglove_bridge',
+            name='foxglove_bridge',
+            parameters=[
+                {
+                    'address': '127.0.0.1',
+                    'port': 8765,
+                    'capabilities': ['connectionGraph', 'assets'],
+                    'topic_whitelist': ['^/(scan|diagnostics|tf|tf_static|rosout)$'],
+                },
+            ],
+            output='screen',
+            condition=IfCondition(LaunchConfiguration('foxglove_bridge')),
+        ),
+        Node(
             package='rviz2',
             executable='rviz2',
             name='lidar_rviz',
@@ -102,6 +117,11 @@ def generate_launch_description():
                 description='Verified UDP port for network RPLIDAR S2E',
             ),
             DeclareLaunchArgument('rviz', default_value='true', description='Start RViz2'),
+            DeclareLaunchArgument(
+                'foxglove_bridge',
+                default_value='false',
+                description='Expose read-only ROS visualization on localhost:8765 for SSH forwarding',
+            ),
             OpaqueFunction(function=_launch_for_model),
         ]
     )

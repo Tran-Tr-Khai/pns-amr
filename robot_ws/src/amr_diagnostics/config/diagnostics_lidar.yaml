@@ -16,8 +16,11 @@ amr_diagnostics:
     disk_error_percent: 95.0
     temperature_warn_c: 75.0
     temperature_error_c: 85.0
-    scan_expected_hz: 0.0
+    scan_expected_hz: 8.0
     scan_min_frequency_ratio: 0.8
+    scan_min_valid_ratio: 0.25
+    lidar_initialization_timeout_sec: 3.0
+    lidar_recovery_samples: 5
     simulation_clock_required: false
     required_sensors: [lidar]
     profile_name: lidar_hardware

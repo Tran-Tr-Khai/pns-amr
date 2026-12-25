@@ -22,25 +22,37 @@ if ($RemoteRoot -notmatch '^/[A-Za-z0-9_./-]+$') { throw 'RemoteRoot must be an 
 if ($SshOption.Count -gt 0) { Write-Warning 'Each SshOption entry must be a single OpenSSH option; use SSH config for multiple options.' }
 
 try {
-    $excludedDirs = @('.git', '.aws', '.codex', '.vscode', '.idea', 'build', 'install', 'log', '__pycache__', '.pytest_cache', 'node_modules', '.venv')
+    $excludedDirs = @('.git', '.aws', '.codex', '.vscode', '.idea', 'build', 'install', 'log', '__pycache__', '.pytest_cache', 'node_modules', '.venv', '.tmp_mcap', 'maps', 'recordings')
     $files = Get-ChildItem -LiteralPath $repoRoot -File -Recurse -Force | Where-Object {
         $relative = $_.FullName.Substring($repoRoot.Length).TrimStart('\', '/')
         $parts = $relative -split '[\\/]'
         $hasExcludedDirectory = @($parts | Where-Object { $excludedDirs -contains $_ }).Count -gt 0
         $isSecret = ($_.Name -match '(^\.env($|\.)|\.pem$|\.key$|^id_ed25519)' -and $_.Name -ne '.env.example')
-        -not $hasExcludedDirectory -and -not $isSecret
+        $isPhaseData = $relative -match '(^|[\\/])phase1_[^\\/]+([\\/]|$)'
+        $isRecording = $_.Extension -ieq '.mcap'
+        -not $hasExcludedDirectory -and -not $isSecret -and -not $isPhaseData -and -not $isRecording
     }
     if (-not $files) { throw 'No repository files found to deploy.' }
     $archive = [System.IO.Compression.ZipFile]::Open($archivePath, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($file in $files) {
             $relative = $file.FullName.Substring($repoRoot.Length).TrimStart('\', '/') -replace '\\', '/'
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            if ($file.Extension -ieq '.sh') {
+                $shellText = [System.IO.File]::ReadAllText($file.FullName).Replace("`r`n", "`n").Replace("`r", "`n")
+                $entry = $archive.CreateEntry($relative, [System.IO.Compression.CompressionLevel]::Optimal)
+                $entryStream = $entry.Open()
+                try {
+                    $shellBytes = [System.Text.UTF8Encoding]::new($false).GetBytes($shellText)
+                    $entryStream.Write($shellBytes, 0, $shellBytes.Length)
+                } finally { $entryStream.Dispose() }
+            } else {
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
         }
     } finally { $archive.Dispose() }
 
     $knownHosts = if ($env:PNS_AMR_KNOWN_HOSTS) { $env:PNS_AMR_KNOWN_HOSTS } else { Join-Path ([System.IO.Path]::GetTempPath()) 'pns-amr-known_hosts' }
-    $sshArgs = @('-o', 'ConnectTimeout=8', '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownHostsFile=$knownHosts")
+    $sshArgs = @('-4', '-o', 'ConnectTimeout=8', '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownHostsFile=$knownHosts")
     foreach ($option in $SshOption) { $sshArgs += @('-o', $option) }
     if ($Mode -eq 'Git') {
         $origin = (& git -C $repoRoot remote get-url origin).Trim()

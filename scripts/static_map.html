@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNS · Bàn đo LiDAR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template:"top top" 54px "map panel" 1fr "status status" 32px / 1fr 270px;height:100dvh;background:#fafaf7;color:#202c29;font:14px 'Segoe UI',sans-serif;--line:#d6d9d2;--ink:#104e42;--mono:13px Consolas,monospace}
+header,footer,nav,button,label,.row,summary{display:flex;align-items:center}
+header{grid-area:top;border-bottom:1px solid var(--line);padding:0 18px;gap:14px}
+strong{letter-spacing:-1px;font-size:20px}header strong{color:var(--ink)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+nav{margin-left:auto;gap:3px}
+button{background:none;color:inherit;border:0;font:inherit;cursor:pointer;gap:8px;border-radius:4px;padding:8px 10px}
+button:hover,.segment:hover{background:#e7ebe5}
+.on,.on:hover{background:var(--ink);color:white}
+i{height:21px;width:1px;background:var(--line);margin:0 6px}
+main{grid-area:map;position:relative;min-height:0;min-width:0}
+canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+aside{grid-area:panel;border-left:1px solid var(--line);overflow:auto}
+section{padding:18px;border-bottom:1px solid var(--line)}
+h2,summary{font-size:14px;font-weight:650;margin:0 0 14px}
+.row,.segment,summary{justify-content:space-between}
+.row{line-height:26px;color:#58635e}
+code,.segment span,output{font:var(--mono);color:#1d312b}
+label{gap:10px;cursor:pointer;line-height:31px}
+input{margin:0 0 0 auto;accent-color:var(--ink);width:15px;height:15px}
+em{width:10px;height:10px;background:var(--color);border-radius:50%}
+small{display:block;color:#63726b;font-size:12px;line-height:1.5}
+.segment{width:100%;padding:6px 8px;border-radius:2px}
+.segment.selected{background:#dceae2}
+.segment b{font:var(--mono);color:#164a86}
+#result{font:24px Consolas;color:var(--ink)}
+footer{grid-area:status;border-top:1px solid var(--line);padding:0 15px;gap:15px;font-size:12px}
+#xy{margin-left:auto}summary{cursor:pointer;margin:0}summary:after{content:'+'}details[open] summary:after{content:'−'}
+#source{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:var(--mono)}
+@media(max-width:900px){#source,.optional{display:none}body{grid-template-columns:1fr 225px}}
+@media(max-width:650px){body{grid-template-columns:1fr 0}aside{display:none}body.show aside{display:block;position:absolute;right:0;top:54px;bottom:32px;width:240px;background:#fafaf7}header{padding:0 5px;gap:4px}button{padding:8px}#hint{display:none}}
+@media(min-width:651px){body.show{grid-template-columns:1fr 0}body.show aside{display:none}}
+@media(max-height:920px){section{padding:12px 16px}h2{margin-bottom:8px}.row,label{line-height:25px}.segment{padding:5px 8px}}
+@media(max-height:760px){section{padding:9px 14px}#pairs{display:none}}
+</style>
+<header>
+<svg style="width:29px;height:29px;color:#104e42" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11"/><circle cx="15" cy="15" r="6"/><path d="M15 1v5M15 24v5M1 15h5M24 15h5"/><path stroke="#d45220" stroke-width="3" d="M15 15L26 4"/></svg>
+<strong>PNS</strong><i></i><span id="source"></span>
+<nav>
+<button id="pan" class="on" title="Di chuyển (V)"><svg viewBox="0 0 20 20"><path d="M10 1v18M1 10h18M7 4l3-3 3 3M7 16l3 3 3-3M4 7l-3 3 3 3M16 7l3 3-3 3"/></svg><span class="optional">Di chuyển</span></button>
+<button id="measure" title="Đo khoảng cách (M)"><svg viewBox="0 0 20 20"><path d="M1 14L14 1l5 5L6 19zM5 10l3 3M8 7l2 2M11 4l3 3"/></svg>Đo</button>
+<i></i><button id="minus" title="Thu nhỏ">−</button><button id="plus" title="Phóng to">＋</button>
+<button id="reset" title="Vừa khung (F)"><svg viewBox="0 0 20 20"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+<button id="panel" title="Ẩn / hiện bảng bên"><svg viewBox="0 0 20 20"><rect x="1" y="3" width="18" height="14" rx="1"/><path d="M12 3v14"/></svg></button>
+</nav></header>
+<main><canvas></canvas></main>
+<aside>
+<section><h2>Bản quét tĩnh</h2><div id="meta"></div></section>
+<section><h2>Lớp bản đồ</h2>
+<label><em style="--color:#c7d3c8;border-radius:0"></em>Vùng tia đi qua<input id="rays" type="checkbox" checked></label>
+<label><em style="--color:#117566"></em>Độ lặp lại<input id="quality" type="checkbox" checked></label>
+<small style="margin:0 0 5px 20px"><span style="color:#117566">●</span> ≥ 85%　<span style="color:#b36913">●</span> &lt; 85%</small>
+<label><em style="--color:#b13d50"></em>Hướng dao động<input id="noise" type="checkbox"></label>
+<label><em style="--color:#225994;border-radius:0;height:3px"></em>Đoạn thẳng<input id="walls" type="checkbox" checked></label></section>
+<section><h2>Chiều dài quan sát</h2><div id="segments"></div>
+<small id="pairs" style="margin-top:10px"></small></section>
+<section><div class="row"><b>Khoảng cách</b><button id="clear" title="Xóa phép đo (Esc)">Xóa</button></div><output id="result">— m</output></section>
+<section><details><summary>Chi tiết bộ lọc</summary><p id="info"></p><small>Điểm đỏ biểu diễn trung vị các hướng dao động hoặc bị gián đoạn. Vùng nền chưa được xác nhận. Đoạn thẳng có thể là cạnh đồ vật.</small></details></section>
+</aside>
+<footer><code>laser_link</code><i></i><span id="hint"></span><code id="xy">X —　Y —</code></footer>
+<script>
+const d=__MAP__, el=id=>document.getElementById(id), c=document.querySelector('canvas'),g=c.getContext('2d'),img=new Image(),
+[x,y]=d.map_origin_xy_m,r=d.resolution_m_per_pixel,w=d.map_width_cells*r,h=d.map_height_cells*r,L=d.segments_xy_m;
+const fmt=n=>n.toFixed(2).replace('.',',')+' m';
+const dist=([a,b],[u,v])=>Math.hypot(a-u,b-v);
+el('source').textContent=d.input.split(/[\\/]/).pop();
+el('meta').innerHTML=[['Thời lượng',d.duration_seconds.toFixed(1).replace('.',',')+' s'],['Số vòng quét',d.scan_messages],['Hướng giữ lại',d.stable_beams_used+' / '+d.beams_per_scan],['Kích thước ô',100*r+' cm']].map(([a,b])=>'<div class="row">'+a+'<code>'+b+'</code></div>').join('');
+el('info').textContent=d.rejected_variable+' hướng dao động, '+d.insufficient_returns+' hướng thiếu dữ liệu.';
+el('pairs').textContent=d.parallel_gaps_m.map(([a,b,m])=>'S'+a+' ↔ S'+b+' ≈ '+fmt(m)).join(' · ')||'Chọn một đoạn để xem vị trí trên bản đồ.';
+let selected=-1;
+L.forEach(([a,b],i)=>{
+  const btn=document.createElement('button');
+  btn.className='segment';
+  btn.innerHTML='<b>S'+(i+1)+'</b><span>'+fmt(dist(a,b))+'</span>';
+  btn.onclick=()=>{
+    selected=selected===i?-1:i;
+    el('walls').checked=true;
+    document.querySelectorAll('.segment').forEach((e,j)=>e.classList.toggle('selected',selected===j));
+    draw();
+  };
+  el('segments').append(btn);
+});
+let W,H,k,X,Y,start,measuring=false,pts=[];
+const screen=([a,b])=>[X+a*k,Y-b*k],world=([a,b])=>[(a-X)/k,(Y-b)/k],pos=e=>[e.clientX-c.getBoundingClientRect().left,e.clientY-c.getBoundingClientRect().top];
+function fit(){W=c.clientWidth;H=c.clientHeight;let z=devicePixelRatio;c.width=W*z;c.height=H*z;g.setTransform(z,0,0,z,0,0);k=Math.min(W/(w+.8),H/(h+.8));X=W/2-(x+w/2)*k;Y=H/2+(y+h/2)*k;draw()}
+function line(a,b,color,size){g.beginPath();g.moveTo(...screen(a));g.lineTo(...screen(b));g.strokeStyle=color;g.lineWidth=size;g.stroke()}
+function dot(p,color,s){g.fillStyle=color;g.beginPath();g.arc(...screen(p),s,0,7);g.fill()}
+function draw(){
+  g.fillStyle='#e6e9e1';g.fillRect(0,0,W,H);
+  if(el('rays').checked && img.naturalWidth){
+    g.imageSmoothingEnabled=false;
+    g.drawImage(raster,X+x*k,Y-(y+h)*k,w*k,h*k);
+  }
+  const [left,top]=world([0,0]),[right,bottom]=world([W,H]);
+  const unit=[.05,.1,.2,.5,1,2,5,10,20].find(t=>t*k>=58);
+  g.font='12px Consolas';g.fillStyle='#596860';
+  for(let j=Math.ceil(left/unit);j*unit<right;j++){
+    let a=j*unit,u=X+a*k;
+    line([a,bottom],[a,top],j?'#31483922':'#31483955',1);
+    g.fillText(+a.toFixed(2),u+4,17);
+  }
+  for(let j=Math.ceil(bottom/unit);j*unit<top;j++){
+    let b=j*unit,v=Y-b*k;
+    line([left,b],[right,b],j?'#31483922':'#31483955',1);
+    if(v>30)g.fillText(+b.toFixed(2),9,v-4);
+  }
+  const quality=el('quality').checked;
+  d.points.forEach(p=>dot(p,quality?(p[2]>=.85?'#117566':'#b36913'):'#23302c',Math.min(4,1.8+k*.004)));
+  if(el('noise').checked)d.variable.forEach(p=>dot(p,'#b13d50',3));
+  function tag(u,v,text,bg){
+    g.font='bold 12px Consolas';
+    const width=g.measureText(text).width+12;
+    g.fillStyle=bg;g.fillRect(u-width/2,v-10,width,20);
+    g.fillStyle='white';g.fillText(text,u-width/2+6,v+4);
+  }
+  if(el('walls').checked)L.forEach(([a,b],i)=>{
+    const active=i===selected, color=active?'#c94712':'#225994';
+    line(a,b,color,active?5:2.5);
+    [a,b].forEach(p=>dot(p,color,3));
+    let [u,v]=screen([(a[0]+b[0])/2,(a[1]+b[1])/2]);
+    const vertical=Math.abs(a[1]-b[1])>Math.abs(a[0]-b[0]);
+    tag(u+(vertical?(active?-60:-26):0),v+(vertical?0:24),'S'+(i+1)+(active?'  '+fmt(dist(a,b)):''),color);
+  });
+  dot([0,0],'white',9);dot([0,0],'#d24712',6);
+  g.fillStyle='#a1320c';g.font='bold 12px Consolas';g.fillText('LiDAR',X+13,Y+18);
+  if(pts.length===2){
+    line(...pts,'#242b28',2);
+    let [a,b]=pts;
+    let [u,v]=screen([(a[0]+b[0])/2,(a[1]+b[1])/2]);
+    tag(u,v-18,fmt(dist(a,b)),'#242b28');
+  }
+  pts.forEach(p=>{dot(p,'white',6);dot(p,'#242b28',4)});
+  g.fillStyle='#263c32';g.font='12px Consolas';
+  g.fillRect(24,H-22,k*unit,2);
+  for(const u of [24,24+unit*k])g.fillRect(u,H-28,2,8);
+  g.fillText(unit+' m',24,H-34);
+  g.fillText('Y',W-50,H-54);g.fillText('X',W-21,H-23);
+  g.fillRect(W-46,H-48,1.5,23);g.fillRect(W-46,H-26,22,1.5);
+}
+const raster=document.createElement('canvas');
+function prepare(){
+  raster.width=img.width;raster.height=img.height;
+  const ctx=raster.getContext('2d');
+  ctx.drawImage(img,0,0);
+  const pixels=ctx.getImageData(0,0,img.width,img.height);
+  for(let i=0;i<pixels.data.length;i+=4){
+    if(pixels.data[i]===205)pixels.data[i+3]=0;
+  }
+  ctx.putImageData(pixels,0,0);fit();
+}
+function mode(on){
+  measuring=on;
+  el('pan').classList.toggle('on',!on);
+  el('measure').classList.toggle('on',on);
+  c.style.cursor=on?'crosshair':'grab';
+  el('hint').textContent=on?'Chọn hai điểm để đo · Esc để xóa':'Kéo để di chuyển · Cuộn để thu phóng · M để đo';
+}
+el('pan').onclick=()=>mode(false);
+el('measure').onclick=()=>mode(true);
+el('panel').onclick=()=>{document.body.classList.toggle('show');fit()};
+window.onkeydown=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const key=e.key.toLowerCase();
+  if(key==='m'||key==='v')mode(key==='m');
+  if(key==='f')fit();
+  if(key==='escape'){el('clear').click();mode(false)}
+};
+mode(false);
+c.onpointercancel=()=>{start=null};
+function zoom(f,a=W/2,b=H/2){let t=Math.min(3000,Math.max(10,k*f))/k;X=a+(X-a)*t;Y=b+(Y-b)*t;k*=t;draw()}
+c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.83:1.2,...pos(e))};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);start=[...pos(e),X,Y]};
+c.onpointermove=e=>{let [u,v]=pos(e);if(start){X=start[2]+u-start[0];Y=start[3]+v-start[1];draw()}el('xy').textContent='X / Y  ·  m    '+world([u,v]).map(t=>t.toFixed(2)).join('   /   ')};
+c.onpointerup=e=>{let [u,v]=pos(e);if(start&&measuring&&Math.hypot(u-start[0],v-start[1])<4){if(pts.length===2)pts=[];pts.push(world([u,v]));el('result').textContent=pts.length===2?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]).toFixed(2)+' m':'Điểm 2…';draw()}start=null};
+el('clear').onclick=()=>{pts=[];el('result').textContent='— m';draw()};
+el('plus').onclick=()=>zoom(1.4);el('minus').onclick=()=>zoom(.71);el('reset').onclick=fit;
+document.querySelectorAll('input').forEach(i=>i.onchange=draw);img.onload=prepare;img.src='data:image/png;base64,'+d.raster;window.onresize=fit;
+</script></html>

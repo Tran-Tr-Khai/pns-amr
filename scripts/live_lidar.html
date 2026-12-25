@@ -1,0 +1,98 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<title>PNS — LiDAR trực tiếp</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171b1d;color:#d4dadb;font:14px 'Segoe UI',sans-serif;display:grid;height:100dvh;grid-template-rows:46px 1fr 30px}
+header,footer{display:flex;align-items:center;gap:18px;padding:0 18px;white-space:nowrap;background:#252a2d}
+header{border-bottom:1px solid #41464a}footer{font:13px Consolas;border-top:1px solid #41464a}
+button{background:none;color:inherit;border:1px solid transparent;font:inherit;cursor:pointer;padding:5px 9px}
+button:hover,button.active{background:#343b3e;border-color:#636e71;color:white}
+b{letter-spacing:1px}#state{color:#ffae63}#clock,nav{margin-left:auto}main{position:relative}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+@media(max-width:850px){.opt{display:none}header,footer{gap:5px;padding:0 6px}}
+</style>
+<header><b>PNS</b><span id="state">Đang kết nối</span><span class="opt">/scan　·　laser_link</span>
+<nav><button id="pause">Ⅱ　Dừng hình</button><button id="measure">↗　Đo</button><button class="active opt" id="grid">Vòng cự ly</button><button id="minus">−</button><button id="plus">＋</button><button id="home">Căn giữa</button></nav></header>
+<main><canvas></canvas></main><footer><span id="stats">—</span><span class="opt" id="xy"></span><span id="clock"></span></footer>
+<script>
+const $=id=>document.getElementById(id),c=document.querySelector('canvas'),g=c.getContext('2d');
+let W,H,X,Y,k,scan,last=0,paused=false,measure=false,pts=[],drag,ring=true,frame=0,transport='INITIALIZING';
+function fit(){
+ W=c.clientWidth;H=c.clientHeight;const z=devicePixelRatio;c.width=W*z;c.height=H*z;g.setTransform(z,0,0,z,0,0);
+ X=W/2;Y=H/2;k=Math.min(W/12,H/9);draw()
+}
+const screen=([x,y])=>[X+x*k,Y-y*k],world=([x,y])=>[(x-X)/k,(Y-y)/k];
+function draw(){
+ g.clearRect(0,0,W,H);g.font='13px Consolas';g.fillStyle='#91a0a3';
+ const step=[.1,.2,.5,1,2,5,10].find(n=>n*k>=48);
+ g.beginPath();g.strokeStyle='#343b3d';
+ for(let u=X%(k*step);u<W;u+=k*step){g.moveTo(u,0);g.lineTo(u,H)}
+ for(let v=Y%(k*step);v<H;v+=k*step){g.moveTo(0,v);g.lineTo(W,v)}
+ g.stroke();
+ if(ring)for(let r=step;r<=12;r+=step){
+   g.beginPath();g.strokeStyle='#485051';g.arc(X,Y,r*k,0,7);g.stroke();
+   g.fillText(+r.toFixed(2)+' m',X+r*k+4,Y-8)
+ }
+ g.fillStyle='#626e6d';g.fillRect(X,0,1,H);g.fillRect(0,Y,W,1);
+ g.fillStyle='#ffab60';g.beginPath();g.moveTo(X+10,Y);g.lineTo(X-6,Y-7);g.lineTo(X-6,Y+7);g.fill();
+ if(scan){
+   let [,id,a,da,ranges,hz]=scan;
+   g.fillStyle='#82f4ca';let count=0;
+   ranges.forEach((mm,i)=>{
+     if(!mm)return;
+     let t=a+i*da,r=k*mm/1000;
+     g.fillRect(X+Math.cos(t)*r-1.5,Y-Math.sin(t)*r-1.5,3,3);count++
+   });
+   $('stats').textContent=hz.toFixed(1)+' Hz　'+count+'/'+ranges.length+' điểm　#'+frame
+ }
+ g.fillStyle='#bbc6c8';g.fillText('Lưới '+step+' m',15,H-16);
+ g.strokeStyle=g.fillStyle='#ffb76d';
+ for(const p of pts){let [u,v]=screen(p);g.fillRect(u-3,v-3,6,6)}
+ if(pts.length===2){
+   const [[a,b],[u,v]]=pts.map(screen);
+   g.beginPath();g.moveTo(a,b);g.lineTo(u,v);g.stroke();
+   g.font='bold 16px Consolas';g.fillText((Math.hypot(a-u,b-v)/k).toFixed(2)+' m',(a+u)/2,(b+v)/2-10)
+ }
+}
+async function poll(){
+ try{
+ const [age,p,bridge,error]=await (await fetch('/scan',{signal:AbortSignal.timeout(1200)})).json();
+ transport=bridge;
+ if(transport==='CONNECTING'||transport==='RECOVERING'){
+   $('state').textContent=transport==='CONNECTING'?'◌  Đang kết nối':'↻  Đang phục hồi';
+   $('state').style.color='#ffae63';
+ }
+   if(p){
+     last=performance.now()-age;
+     if(!paused&&scan?.[0]!==p[0]){scan=p;frame++;draw()}
+   }
+ }catch{}
+ setTimeout(poll,60)
+}
+setInterval(()=>{
+ const age=performance.now()-last,ok=last&&age<1000;
+ const good=transport==='ONLINE'&&ok;
+ $('state').textContent=paused?'Ⅱ  Đã dừng hình':good?'●  Trực tiếp':transport==='CONNECTING'?'◌  Đang kết nối':transport==='RECOVERING'?'↻  Đang phục hồi':last?'Dữ liệu cũ':'Chờ /scan';
+ $('state').style.color=good&&!paused?'#82f4ca':'#ffae63';
+ $('clock').textContent=last?'Nhận gần nhất '+Math.round(age)+' ms trước':'Chưa có dữ liệu';
+ if(!ok&&!paused&&scan){scan=null;draw()}
+},100);
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶  Tiếp tục':'Ⅱ  Dừng hình';$('pause').classList.toggle('active',paused)};
+$('grid').onclick=()=>{ring=!ring;$('grid').classList.toggle('active',ring);draw()};
+$('measure').onclick=()=>{measure=!measure;pts=[];c.style.cursor=measure?'crosshair':'grab';$('measure').classList.toggle('active',measure);draw()};
+function zoom(f,u=W/2,v=H/2){let t=Math.max(8,Math.min(1800,k*f))/k;X=u+(X-u)*t;Y=v+(Y-v)*t;k*=t;draw()}
+$('home').onclick=fit;$('minus').onclick=()=>zoom(.8);$('plus').onclick=()=>zoom(1.25);
+c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.85:1.18,e.offsetX,e.offsetY)};
+c.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,X,Y];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{
+ const u=e.offsetX,v=e.offsetY;
+ if(drag){X=drag[2]+u-drag[0];Y=drag[3]+v-drag[1];draw()}
+ $('xy').textContent='X / Y　'+world([u,v]).map(n=>n.toFixed(2)).join('　')+' m'
+};
+c.onpointerup=e=>{
+ if(measure&&drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4){
+   if(pts.length===2)pts=[];pts.push(world([e.offsetX,e.offsetY]));draw()
+ }
+ drag=null
+};
+c.onpointercancel=()=>drag=null;
+window.onresize=fit;fit();poll();
+</script></html>

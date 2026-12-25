@@ -16,7 +16,7 @@ if [[ "${SLLIDAR_MODEL,,}" == "s2e" ]]; then
     printf 'Set SLLIDAR_UDP_IP and SLLIDAR_UDP_PORT to verified device values for S2E.\n' >&2
     exit 2
   fi
-  exec ros2 launch amr_bringup lidar.launch.py "model:=${SLLIDAR_MODEL}" "udp_ip:=${SLLIDAR_UDP_IP}" "udp_port:=${SLLIDAR_UDP_PORT}" "rviz:=${rviz_mode}"
+  exec ros2 launch amr_bringup lidar.launch.py "model:=${SLLIDAR_MODEL}" "udp_ip:=${SLLIDAR_UDP_IP}" "udp_port:=${SLLIDAR_UDP_PORT}" "rviz:=${rviz_mode}" "foxglove_bridge:=${SLLIDAR_FOXGLOVE_BRIDGE:-true}"
 fi
 lidar_port="${SLLIDAR_PORT:-/dev/sllidar}"
 if [[ ! -e "$lidar_port" ]]; then
@@ -28,4 +28,4 @@ if [[ ! -r "$lidar_port" || ! -w "$lidar_port" ]]; then
   printf 'Current user lacks read/write access to %s; check its group/udev rule. No permission changes were made.\n' "$lidar_port" >&2
   exit 2
 fi
-exec ros2 launch amr_bringup lidar.launch.py "model:=${SLLIDAR_MODEL}" "serial_port:=${lidar_port}" "rviz:=${rviz_mode}"
+exec ros2 launch amr_bringup lidar.launch.py "model:=${SLLIDAR_MODEL}" "serial_port:=${lidar_port}" "rviz:=${rviz_mode}" "foxglove_bridge:=${SLLIDAR_FOXGLOVE_BRIDGE:-true}"
